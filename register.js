@@ -1,5 +1,5 @@
 // ★ここにGASのウェブアプリURLを貼り付けてください
-const GAS_URL = 'ここにGASのウェブアプリURLを貼り付け';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxYEGHtV1LiFJuvbQfRjMKThOBkP_36DAtAGIvKuSf9vHXBG9MXUoURz3glOYIgwlTZ/exec';
 
 let adminPassword = '';
 let resizedBase64 = '';
