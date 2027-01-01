@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QRメッセージ登録・管理</title>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #f3f4f6; color: #1f2937; padding: 16px; }
+    .container { max-width: 600px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    h1 { font-size: 1.25rem; margin: 0 0 16px; text-align: center; color: #111827; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; }
+    .tab-btn { flex: 1; padding: 10px; border: none; border-radius: 8px; background: #f3f4f6; color: #4b5563; font-weight: bold; font-size: 0.95rem; cursor: pointer; }
+    .tab-btn.active { background: #2563eb; color: #fff; }
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 0.9rem; }
+    input[type="password"], textarea { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1rem; }
+    textarea { min-height: 110px; resize: vertical; }
+    .drop-zone { border: 2px dashed #9ca3af; border-radius: 8px; padding: 16px; text-align: center; cursor: pointer; background: #f9fafb; font-size: 0.9rem; color: #4b5563; }
+    .preview-img { max-width: 100%; max-height: 200px; margin-top: 10px; border-radius: 8px; display: none; }
+    .btn { display: inline-block; padding: 12px 16px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: bold; cursor: pointer; text-align: center; width: 100%; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+    .btn-success { background: #059669; color: #fff; margin-top: 8px; }
+    .btn-outline { background: #fff; border: 1px solid #d1d5db; color: #374151; margin-top: 8px; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; width: auto; }
+    .qr-result { display: none; margin-top: 20px; padding: 16px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 12px; text-align: center; }
+    #qrcode { display: inline-block; padding: 10px; background: #fff; border-radius: 8px; margin: 10px 0; }
+    .url-box { font-size: 0.75rem; color: #4b5563; word-break: break-all; background: #fff; padding: 8px; border-radius: 6px; border: 1px solid #e5e7eb; margin-bottom: 10px; }
+    .item-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #e5e7eb; gap: 8px; }
+    .item-info { flex: 1; overflow: hidden; }
+    .item-msg { font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+    .item-meta { font-size: 0.75rem; color: #6b7280; margin-top: 2px; }
+    .badge-edit { background: #fef3c7; color: #92400e; padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; font-weight: bold; display: none; margin-bottom: 14px; justify-content: space-between; align-items: center; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>QRメッセージ管理</h1>
+
+  <div id="loginBox">
+    <div class="form-group">
+      <label>登録用パスワード</label>
+      <input type="password" id="adminPassInput" placeholder="パスワードを入力" onkeydown="if(event.key==='Enter') loginAdmin()">
+    </div>
+    <button class="btn btn-primary" onclick="loginAdmin()">ログイン</button>
+    <p id="loginError" style="color:#dc2626; font-size:0.9rem; margin-top:8px;"></p>
+  </div>
+
+  <div id="mainBox" style="display:none;">
+    <div class="tabs">
+      <button id="tabBtnCreate" class="tab-btn active" onclick="switchTab('create')">新規登録・QR発行</button>
+      <button id="tabBtnList" class="tab-btn" onclick="switchTab('list')">登録済み一覧・編集</button>
+    </div>
+
+    <div id="tabCreate">
+      <div id="editBadge" class="badge-edit">
+        <span>編集中（ID: <strong id="editingIdDisplay"></strong>）</span>
+        <button class="btn-sm" onclick="cancelEdit()" style="cursor:pointer;">新規に戻る</button>
+      </div>
+      <div class="form-group">
+        <label>写真（タップ・ドロップ・貼り付け）</label>
+        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+          写真を選択（変更しない場合は空欄でOK）
+          <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFile(this.files[0])">
+          <img id="previewImg" class="preview-img">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>メッセージ</label>
+        <textarea id="messageInput" placeholder="相手に表示するメッセージを入力"></textarea>
+      </div>
+      <button id="submitBtn" class="btn btn-primary" onclick="submitData()">登録してQRコードを作成</button>
+
+      <div id="qrResult" class="qr-result">
+        <div style="font-weight:bold; color:#166534;">QRコードの準備完了</div>
+        <div id="qrcode"></div>
+        <div id="shareUrlText" class="url-box"></div>
+        <button class="btn btn-success" onclick="copyQrImage()">QR画像をコピー</button>
+        <button class="btn btn-outline" onclick="downloadQrImage()">QR画像をダウンロード</button>
+      </div>
+    </div>
+
+    <div id="tabList" style="display:none;">
+      <div id="itemList">読み込み中...</div>
+    </div>
+  </div>
+</div>
+
+<!-- 処理用JavaScriptファイルを読み込み -->
+<script src="register.js"></script>
+</body>
+</html>
